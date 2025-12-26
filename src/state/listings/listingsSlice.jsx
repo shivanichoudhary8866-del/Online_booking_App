@@ -9,7 +9,7 @@ const initialState = {
   status: 'idle',
 };
 
-const listingsSlice = createSlice({
+export const listingsSlice = createSlice({
   name: 'listings',
   initialState,
   reducers: {

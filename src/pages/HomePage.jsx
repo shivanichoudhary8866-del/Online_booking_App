@@ -1,56 +1,47 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 
-import api from '@/api';
+import DataRenderer from '@/components/DataRenderer';
+import ListingFilters from '@/components/ListingFilters';
+import ListingList from '@/components/ListingList';
+import { Separator } from '@/components/ui';
+import { fetchListings } from '@/state/listings/listingsSlice';
 
-const initialState = {
-  listings: [],
-  error: null,
-  favoriteListingIds: [],
-  status: 'idle',
+const HomePage = () => {
+  const { listings, error, status } = useSelector((state) => state.listings);
+  const dispatch = useDispatch();
+
+  const [filters, setFilters] = useState({
+    dates: undefined,
+    guests: 0,
+    search: '',
+  });
+
+  const fetchOptions = useMemo(() => ({ params: filters }), [filters]);
+
+  useEffect(() => {
+    const request = dispatch(fetchListings(fetchOptions));
+
+    return () => {
+      request.abort();
+    };
+  }, [dispatch, fetchOptions]);
+
+  const handleFilters = useCallback((filters) => {
+    setFilters(filters);
+  }, []);
+
+  return (
+    <div className='container py-4'>
+      <div className='mb-4'>
+        <ListingFilters onChange={handleFilters} />
+        <Separator className='my-4' />
+      </div>
+      <DataRenderer error={error} isLoading={status === 'loading'}>
+        <ListingList listings={listings} />
+      </DataRenderer>
+    </div>
+  );
 };
 
-const listingsSlice = createSlice({
-  name: 'listings',
-  initialState,
-  reducers: {
-    addFavoriteListing: (state, action) => {
-      state.favoriteListingIds.push(action.payload);
-    },
-    removeFavoriteListing: (state, action) => {
-      state.favoriteListingIds = state.favoriteListingIds.filter(
-        (id) => id !== action.payload,
-      );
-    },
-  },
-  extraReducers(builder) {
-    builder
-      .addCase(fetchListings.pending, (state) => {
-        state.status = 'loading';
-      })
-      .addCase(fetchListings.fulfilled, (state, action) => {
-        state.status = 'succeeded';
-        state.listings = action.payload;
-      })
-      .addCase(fetchListings.rejected, (state, action) => {
-        const message = action.error.message;
-
-        if (message !== 'Aborted') {
-          state.status = 'failed';
-          state.error = message;
-        }
-      });
-  },
-});
-
-export const fetchListings = createAsyncThunk(
-  'listings/fetchListings',
-  async (options) => {
-    const response = await api.get('/api/listings', options);
-    return response.data;
-  },
-);
-
-export const { addFavoriteListing, removeFavoriteListing } =
-  listingsSlice.actions;
-
-export default listingsSlice.reducer;
+export default HomePage;
